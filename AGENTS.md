@@ -39,6 +39,12 @@ python3 scripts/end-of-day.py --markdown
 - Every backtick-quoted repo path must exist — the integrity test enforces this.
 - Comment the *why* on non-obvious lines (`docs/CODE-COMMENTS.md`), never restate the code.
 
+## Skills
+
+Before non-trivial work, list the installed skills and MCP servers and use whichever can help the
+task — never re-implement a workflow an existing skill already covers. A workflow worth repeating
+becomes its own skill.
+
 ## Testing & Definition of Done
 
 Run the full suite AND the single-test command above; both must pass before

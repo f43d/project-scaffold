@@ -22,6 +22,11 @@ python3 -m pytest                       # tests (if any)
 - **Idempotent**: re-running on the same input must not corrupt or duplicate data.
 - Secrets via env vars, never committed.
 
+## Skills
+
+Check the installed skills and MCP servers and use whichever can help — don't hand-roll a
+workflow a skill already covers.
+
 ## Testing & Definition of Done
 
 - Run `--dry-run` then the real run; both must match expectations.

@@ -22,6 +22,11 @@
 - <naming, layout, secrets, commit style>.
 - Secrets live in env vars / a gitignored file, never in the repo.
 
+## Skills
+
+Check the installed skills and MCP servers and use whichever can help — don't hand-roll a
+workflow a skill already covers.
+
 ## Testing & Definition of Done
 
 - <exact test command(s)> must pass before finishing.

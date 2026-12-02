@@ -24,6 +24,11 @@ uv run mypy src         # typecheck
 - `ruff` for lint/format, `mypy` for types, `pytest` for tests.
 - Secrets via env vars, never committed.
 
+## Skills
+
+Check the installed skills and MCP servers and use whichever can help — don't hand-roll a
+workflow a skill already covers.
+
 ## Testing & Definition of Done
 
 - `uv run pytest`, `uv run mypy src`, and `uv run ruff check .` must pass.

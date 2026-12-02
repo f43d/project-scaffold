@@ -23,6 +23,11 @@ pnpm build            # production build
 - `pnpm` + `vitest`; TypeScript strict mode on.
 - Generated code under `src/api/` and `src/generated/` is owned by the generator.
 
+## Skills
+
+Check the installed skills and MCP servers and use whichever can help — don't hand-roll a
+workflow a skill already covers.
+
 ## Testing & Definition of Done
 
 - `pnpm typecheck` and `pnpm test` must both pass before finishing.

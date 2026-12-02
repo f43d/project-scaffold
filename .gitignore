@@ -20,6 +20,12 @@ output/
 !.env.example
 *gsa*.json
 
+# Personal / local agent overrides (never committed)
+CLAUDE.local.md
+AGENTS.override.md
+.claude/settings.local.json
+opencode.local.jsonc
+
 # OS / editor
 .DS_Store
 *.log

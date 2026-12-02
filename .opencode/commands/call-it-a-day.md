@@ -11,8 +11,5 @@ Run the end-of-day routine:
    - `CHANGELOG.md` — append **only** if something user-visible changed.
 3. **Show all drafts to the user as a preview. Do not write anything to disk yet.**
 4. Wait for explicit approval / edits / drops.
-5. On approval: write the files, then
-   `git add` them and commit as `docs(session): end-of-day YYYY-MM-DD — <summary>`, and push
-   (use `scripts/push-with-pat.sh` if a PAT is needed — never put it in `.git/config`).
-
-Remind the user **once** to revoke any GitHub PAT at the true end of the session; do not nag.
+5. On approval: write the files, then `git add` them and commit as
+   `docs(session): end-of-day YYYY-MM-DD — <summary>`, and push via the repo deploy key.

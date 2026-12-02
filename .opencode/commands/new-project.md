@@ -14,3 +14,5 @@ curl -fsSL https://raw.githubusercontent.com/f43d/project-scaffold/main/NEW-PROJ
 Then follow `NEW-PROJECT-PROMPT.md` exactly — it runs the full deploy lifecycle
 (gather requirements → assess target → research tooling → set up deploy key →
 pick mode → present the plan) and **gates execution on the human's approval**.
+When scaffolding the new project, instantiate its `AGENTS.md` from the matching
+`templates/agents/` starter, not from this repo's scaffold-maintenance `AGENTS.md`.

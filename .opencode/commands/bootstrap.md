@@ -1,17 +1,13 @@
 ---
-description: Scan the repo and generate or refresh AGENTS.md from real evidence
+description: Generate or refresh AGENTS.md from the repo, starting from a matching template
 ---
-Examine the repository and (re)generate `AGENTS.md` from evidence, not guesses.
-
-Inspect: `README.md`, package/build manifests (`pyproject.toml`, `requirements*.txt`,
-`package.json`, `Cargo.toml`, `go.mod`), entry points, source layout, shared types/schemas,
-authorization or role checks, and any existing docs.
-
-Produce/update `AGENTS.md` to include, exactly:
-- **What this project is** (2–4 sentences)
-- **Stack** (languages, frameworks, constraints)
-- **Build / dev / test** canonical commands, verbatim
-- **Conventions** (naming, layout, secrets, commit style)
-
-Keep the four-layer model + end-of-day + "things to never do" sections intact.
-Show the diff of what changed and wait for approval before overwriting.
+1. Inspect the repo — `README.md`, package/build manifests (`pyproject.toml`, `requirements*.txt`,
+   `package.json`, `Cargo.toml`, `go.mod`), entry points, source layout, existing docs — to
+   determine the stack.
+2. Pick the closest starter template from `templates/agents/`: `AGENTS.python.md`,
+   `AGENTS.typescript-web.md`, `AGENTS.data-scripts.md`, or `AGENTS.generic.md`.
+3. Copy that template to the root `AGENTS.md`, then fill its placeholders from evidence: what the
+   project is, its stack, and its canonical build/test/lint commands.
+4. Keep the 7-section structure: Project & Directories, Commands, Conventions, Testing &
+   Definition of Done, Prohibitions, Commits & PRs, When to Stop and Ask.
+5. Show the diff and wait for approval before overwriting `AGENTS.md`.

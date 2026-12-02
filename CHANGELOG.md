@@ -2,6 +2,19 @@
 
 All notable changes to this scaffold. Format: newest first, one line unless context is needed.
 
+## [v3.0.0] — 2026-12-02
+
+OpenCode V2 + lean `AGENTS.md`; deploy-key-only auth; tests + CI.
+
+- **Changed** `AGENTS.md` to a 7-section repo-self-maintenance file (<=110 lines); downstream
+  starters moved to `templates/agents/`.
+- **Changed** `opencode.jsonc` to pure V2 (`permissions`, `policies`, `compaction`); dropped bulk `instructions`.
+- **Added** least-privilege `permissions` on `planner`/`reviewer`; `CLAUDE.md`; `scripts/check_rules_sync.py`;
+  `tests/`; `.github/workflows/ci.yml`; `.github/CODEOWNERS`.
+- **Removed** `scripts/push-with-pat.sh` (deploy keys are now the only auth path).
+
+Full reasoning: `docs/SCAFFOLD-EVOLUTION.md` (§v3).
+
 ## [v2.1.0] — 2026-11-24
 
 New-project deployment orchestration.

@@ -130,7 +130,7 @@ All nine docs retained: `AGENTS`, `HANDOFF`, `DECISIONS`, `OPERATIONS`, `ARCHITE
 - opencode runs in an **LXC** (control plane, e.g. `192.168.1.95`), **one project per LXC**.
 - opencode **cannot** reach the PVE host; it deploys by SSHing into other LXCs/VMs (e.g. `.96`, `.97`) using its `id_agent` identity, after the user manually creates the target and adds the public key.
 - Each project is **backed up to GitHub** and pushed via a **per-repo deploy key** (`core.sshCommand … IdentitiesOnly=yes`), never a PAT.
-- `scripts/push-with-pat.sh` is still shipped as a **fallback** for remotes where a deploy key isn't possible (e.g. a non-GitHub remote). Deploy keys are the primary method; the PAT helper is kept only for those edge cases, not as the recommended path.
+- Git auth is **repo-scoped SSH deploy keys only** — one per repo, wired via `core.sshCommand` (never a PAT). The v1 `scripts/push-with-pat.sh` PAT fallback was removed in v3 (see the v3 note below).
 - **`rm -rf` is denied by the global policy**, so the scaffold's own instructions and commands must use `rm -r <specific>` (e.g. `rm -r .git`), never `rm -rf`. Applied to `README.md` and the global `/new-project` command on 2026-11-18.
 
 ---
@@ -152,3 +152,47 @@ All nine docs retained: `AGENTS`, `HANDOFF`, `DECISIONS`, `OPERATIONS`, `ARCHITE
 - opencode docs: `/rules` (AGENTS.md), `/agents`, `/commands`, `/skills`, `/permissions`, `/config`.
 - v1 scaffold (`f43d/project-scaffold` commit history) + the v1 review notes.
 - User requirements (2026-11-18): Python data/agent tooling; beginner; balanced cost; full doc set; optional PERMANENCE; prompt-before-major-changes.
+
+---
+
+## v3 (2026-12-02) — OpenCode V2 & lean AGENTS.md
+
+Upgraded the scaffold to strict OpenCode V2 and a lean, self-maintenance `AGENTS.md`, per an
+approved P1–P8 plan:
+
+- **P1** `AGENTS.md` rewritten to 7 sections (repo self-maintenance, ≤110 lines); downstream
+  starter templates moved to `templates/agents/` (generic / python / typescript-web / data-scripts).
+- **P2** `opencode.jsonc` is now pure V2: ordered `permissions`, `policies` hard-denies,
+  `compaction`; dropped bulk-loaded `instructions` (lazy-read routing instead); kept `experimental.todo`.
+- **P3** `.opencode/agents/*` are pure V2; planner & reviewer got least-privilege `permissions`;
+  commands confirmed clean (no `!cmd` injection, no deprecated `subtask`).
+- **P4** added `tests/` (stdlib `unittest`) + `.github/workflows/ci.yml`.
+- **P5** removed `scripts/push-with-pat.sh` (deploy keys are now the only auth path); hardened `.gitignore`.
+- **P6** added `CLAUDE.md` (`@AGENTS.md`) and `scripts/check_rules_sync.py`.
+- **P7** de-duplicated rules across `README.md`, `NEW-PROJECT-PROMPT.md`, and `docs/*` (lazy-read routing).
+- **P8** added `.github/CODEOWNERS`.
+
+### Why — pros of the new settings vs the old
+
+- **`AGENTS.md`** was a placeholder template with rules duplicated across `README.md`,
+  `NEW-PROJECT-PROMPT.md`, and `docs/`, all bulk-loaded into every session. Now a slim 7-section
+  maintenance file plus separate `templates/agents/` starters, with the rest lazy-read: less token
+  bloat, one source of truth, and new projects no longer inherit scaffold-maintenance rules.
+- **`opencode.jsonc`** was default-allow (only `instructions` + `experimental.todo`): anything
+  outside the workspace, any shell command, or any `.env` read happened unprompted. Now ordered
+  `permissions` restore ask-before-shell and outside-workspace isolation, protect `.env` reads, and
+  `policies` hard-deny force-push and `.ssh` reads in a way "allow always" can't override;
+  `compaction` keeps long sessions from losing their handoff context.
+- **Agents** had no `permissions`, so "report-only" was a *request*, not a guarantee. Now
+  planner/reviewer deny `edit` and restrict shell to read-only — enforced, not asked — and
+  frontmatter is pure V2 (the V1 fields are deprecated).
+- **Tests/CI** did not exist, so a bloated `AGENTS.md` or a committed secret could ship silently.
+  Now `tests/` + CI assert the contracts (line cap, no-V1 keys, skill naming, leak scan) on every push.
+- **Auth** shipped a PAT helper as a fallback — a broad account token waiting to leak. Now it's
+  deploy-key-only — one revocable key per repo — and `.gitignore` blocks local overrides and `.env*`.
+- **Multi-tool** made the rules OpenCode-only. Now `CLAUDE.md` (`@AGENTS.md`) plus
+  `check_rules_sync.py` share one rule set with Claude Code, Lingma, and Trae and check for drift.
+
+Decisions (rejected alternative in parentheses): PAT fallback removed — deploy key only (keep PAT
+script); the leak test whitelists RFC1918/loopback/link-local IPs rather than scrubbing homelab
+IPs from the docs (scrub all IP literals).

@@ -1,0 +1,6 @@
+# Governance: AI-rule files and scaffold mechanics
+AGENTS.md                    @f43d
+CLAUDE.md                    @f43d
+opencode.jsonc               @f43d
+.opencode/                   @f43d
+templates/                   @f43d

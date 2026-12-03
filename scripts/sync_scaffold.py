@@ -35,6 +35,7 @@ from pathlib import Path
 
 UPSTREAM_SLUG = "f43d/project-scaffold"
 MARKER = "SCAFFOLD-VERSION"
+SCRIPT = "scripts/sync_scaffold.py"
 MARKER_KEYS = ("upstream", "version", "ref", "template", "instantiated")
 
 REPLACE_SAFE = "REPLACE_SAFE"
@@ -168,8 +169,14 @@ def _same(a: Path, b: Path) -> bool:
     return a.read_bytes() == b.read_bytes()
 
 
-def compare(local_root: Path, newest_root: Path, pin_root: Path | None = None) -> list[Finding]:
-    """Classify every shared file between a local repo and an upstream tree."""
+def compare(local_root: Path, newest_root: Path, pin_root: Path | None = None,
+            strict_release: bool = False) -> list[Finding]:
+    """Classify every shared file between a local repo and an upstream tree.
+
+    `strict_release` is for a downloaded release: if the tag predates
+    `scripts/sync_scaffold.py`, the update channel it promises does not
+    exist, so the release is reported broken instead of "current".
+    """
     local_root, newest_root = Path(local_root), Path(newest_root)
     local = set(iter_shared(local_root))
     newest = set(iter_shared(newest_root))
@@ -203,7 +210,28 @@ def compare(local_root: Path, newest_root: Path, pin_root: Path | None = None) -
         if in_local and in_newest:
             status = OK if _same(local_root / rel, newest_root / rel) else DRIFT
             findings.append(Finding(rel, status, f"{klass}: compare only"))
+    if strict_release and SCRIPT not in newest:
+        findings = [f for f in findings if f.rel != SCRIPT]
+        findings.append(Finding(SCRIPT, MISSING, "release tag predates the script; tag is broken"))
     return findings
+
+
+def status_code(findings: list[Finding], behind: bool) -> int:
+    """Exit code: 3 behind, 1 actionable drift, 0 current.
+
+    `NEVER` and `MERGE` differences are reported but never fail the run:
+    every real repo's `AGENTS.md`, docs, and `opencode.jsonc` differ from
+    the scaffold's own copies by design, and failing on that would make
+    "current and clean" unreachable.
+    """
+    if behind:
+        return 3
+    if any(f.status == DELETE_CANDIDATE for f in findings):
+        return 1
+    if any(f.status in (DRIFT, CUSTOMIZED, MISSING) and classify(f.rel) == REPLACE_SAFE
+           for f in findings):
+        return 1
+    return 0
 
 
 def render(findings: list[Finding]) -> str:
@@ -338,6 +366,11 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"error: {error}\n")
         print(USAGE, end="", file=sys.stderr)
         return 2
+    # Reject before any network call: a missing confirmation must not spend
+    # 20 seconds downloading a tarball first.
+    if mode == "--apply" and "--yes" not in opts:
+        sys.stderr.write("error: --apply requires --yes\n")
+        return 2
 
     root = Path(opts.get("--root") or Path(__file__).resolve().parent.parent)
     try:
@@ -369,31 +402,37 @@ def main(argv: list[str]) -> int:
             # comparison still works, only the BEHIND check needs the version.
             if "--from" not in opts:
                 raise
-        findings = compare(root, newest_root, pin_root)
+        findings = compare(root, newest_root, pin_root, strict_release="--from" not in opts)
     except (ValueError, OSError, urllib.error.URLError) as exc:
         sys.stderr.write(f"error: {exc}\n")
         return 2
 
+    behind = newest_marker is not None and (
+        version_key(local_marker["version"]) < version_key(newest_marker["version"]))
+    behind_line = (f"BEHIND newest {newest_marker['version']} "
+                   f"(this repo: {local_marker['version']})") if behind else ""
+
     if mode == "--apply":
-        if "--yes" not in opts:
-            sys.stderr.write("error: --apply requires --yes\n")
+        try:
+            rc = apply(findings, root, newest_root, pin_root, force="--force" in opts)
+            # Bump only on a clean apply: a skipped file means the repo is not
+            # at the new version, and claiming it is would turn that file into
+            # a false CUSTOMIZED -- permanently un-upgradable -- next run.
+            if rc == 0 and newest_marker is not None:
+                bump_marker(root, newest_marker)
+        except OSError as exc:
+            sys.stderr.write(f"error: {exc}\n")
             return 2
-        rc = apply(findings, root, newest_root, pin_root, force="--force" in opts)
-        if newest_marker is not None:
-            bump_marker(root, newest_marker)
         print(render(findings))
         return rc
 
     if mode == "--print-diff":
-        return print_diff(findings, root, newest_root)
-
-    print(render(findings))
-    if newest_marker is not None and (
-            version_key(local_marker["version"]) < version_key(newest_marker["version"])):
-        print(f"BEHIND newest {newest_marker['version']} "
-              f"(this repo: {local_marker['version']})")
-        return 3
-    return 1 if any(f.status not in (OK, EXTRA) for f in findings) else 0
+        print_diff(findings, root, newest_root)
+    else:
+        print(render(findings))
+    if behind_line:
+        print(behind_line)
+    return status_code(findings, behind)
 
 
 if __name__ == "__main__":

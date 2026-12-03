@@ -158,6 +158,59 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(got["template"], "python")
         self.assertEqual(got["instantiated"], "2026-12-02")
 
+    def test_apply_does_not_bump_marker_when_anything_is_skipped(self):
+        # A skipped file means the repo is NOT at the new version; claiming it
+        # is would turn the skipped file into a false CUSTOMIZED on the next run.
+        local = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                            "version=3.0.0\nref=v3.0.0\ntemplate=python\ninstantiated=2026-12-02\n",
+                            "scripts/end-of-day.py": "mine\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                             "version=3.1.0\nref=v3.1.0\ntemplate=generic\ninstantiated=2026-12-03\n",
+                             "scripts/end-of-day.py": "new\n"})
+        pin = self._tree({"scripts/end-of-day.py": "old\n"})
+        rc = s.main(["--apply", "--yes", "--root", str(local),
+                     "--from", str(newest), "--from-pin", str(pin)])
+        self.assertEqual(rc, 1)
+        got = s.read_marker(local)
+        self.assertEqual(got["version"], "3.0.0")
+        self.assertEqual(got["ref"], "v3.0.0")
+
+
+class ExitSemanticsTest(unittest.TestCase):
+    def _tree(self, files: dict[str, str]) -> Path:
+        d = Path(tempfile.mkdtemp())
+        for rel, body in files.items():
+            (d / rel).parent.mkdir(parents=True, exist_ok=True)
+            (d / rel).write_text(body)
+        return d
+
+    def test_check_ignores_project_owned_drift_for_exit_code(self):
+        # AGENTS.md / docs / README differ in every real repo by design; they
+        # must be reported but must not keep the exit code at 1 forever.
+        marker = ("upstream=f43d/project-scaffold\nversion=3.1.0\nref=v3.1.0\n"
+                  "template=generic\ninstantiated=2026-12-03\n")
+        local = self._tree({"SCAFFOLD-VERSION": marker, "scripts/end-of-day.py": "x\n",
+                            "AGENTS.md": "project rules\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": marker, "scripts/end-of-day.py": "x\n",
+                             "AGENTS.md": "upstream rules\n"})
+        self.assertEqual(s.main(["--check", "--root", str(local), "--from", str(newest)]), 0)
+
+    def test_print_diff_exits_like_check_when_behind(self):
+        local = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                            "version=3.0.0\nref=v3.0.0\ntemplate=generic\ninstantiated=2026-12-02\n",
+                            "scripts/end-of-day.py": "x\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                             "version=3.1.0\nref=v3.1.0\ntemplate=generic\ninstantiated=2026-12-03\n",
+                             "scripts/end-of-day.py": "x\n"})
+        self.assertEqual(s.main(["--print-diff", "--root", str(local), "--from", str(newest)]), 3)
+
+    def test_compare_flags_a_release_that_predates_the_script(self):
+        # A tag cut before this feature ships must never read as "current".
+        local = self._tree({"scripts/sync_scaffold.py": "x\n"})
+        newest = self._tree({"scripts/end-of-day.py": "x\n"})
+        got = {f.rel: f.status for f in s.compare(local, newest, strict_release=True)}
+        self.assertEqual(got["scripts/sync_scaffold.py"], s.MISSING)
+
 
 if __name__ == "__main__":
     unittest.main()

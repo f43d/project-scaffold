@@ -12,7 +12,7 @@ Downstream update channel: `SCAFFOLD-VERSION` marker + `scripts/sync_scaffold.py
 - **Changed** `/bootstrap` to write `SCAFFOLD-VERSION` for a newly scaffolded repo.
 - **Removed** the PAT push fallback from the seven migrated downstream repos.
 
-Full reasoning: `docs/SCAFFOLD-EVOLUTION.md` (§v3.1).
+Full reasoning: `docs/DECISIONS.md` (2026-12-03 — downstream update channel).
 
 ## [v3.0.0] — 2026-12-02
 

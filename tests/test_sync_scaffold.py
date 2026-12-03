@@ -31,5 +31,82 @@ class MarkerAndClassifyTest(unittest.TestCase):
         self.assertEqual(s.classify("app/page.tsx"), s.UNMANAGED)
 
 
+class CompareTest(unittest.TestCase):
+    def _tree(self, files: dict[str, str]) -> Path:
+        d = Path(tempfile.mkdtemp())
+        for rel, body in files.items():
+            p = d / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body)
+        return d
+
+    def test_compare_flags_drift_missing_and_extra(self):
+        local = self._tree({"scripts/end-of-day.py": "old\n",
+                            ".opencode/skills/mine/SKILL.md": "local only\n"})
+        newest = self._tree({"scripts/end-of-day.py": "new\n",
+                             "scripts/sync_scaffold.py": "new\n"})
+        got = {f.rel: f.status for f in s.compare(local, newest, pin_root=None)}
+        self.assertEqual(got["scripts/end-of-day.py"], s.DRIFT)
+        self.assertEqual(got[".opencode/skills/mine/SKILL.md"], s.EXTRA)
+        # Upstream ships the script and the local repo lacks it -> MISSING.
+        self.assertEqual(got["scripts/sync_scaffold.py"], s.MISSING)
+
+    def test_compare_reports_missing_when_absent_locally(self):
+        local = self._tree({})
+        newest = self._tree({"scripts/sync_scaffold.py": "new\n"})
+        got = {f.rel: f.status for f in s.compare(local, newest, pin_root=None)}
+        self.assertEqual(got["scripts/sync_scaffold.py"], s.MISSING)
+
+    def test_compare_reports_customized_when_it_differs_from_pin(self):
+        local = self._tree({"scripts/end-of-day.py": "mine\n"})
+        newest = self._tree({"scripts/end-of-day.py": "v3.1\n"})
+        pin = self._tree({"scripts/end-of-day.py": "v3.0\n"})
+        got = {f.rel: f.status for f in s.compare(local, newest, pin)}
+        self.assertEqual(got["scripts/end-of-day.py"], s.CUSTOMIZED)
+
+    def test_version_key_orders_numerically(self):
+        self.assertLess(s.version_key("3.1.0"), s.version_key("3.10.0"))
+
+    def test_check_exits_three_when_behind(self):
+        local = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                            "version=3.0.0\nref=v3.0.0\ntemplate=generic\ninstantiated=2026-12-02\n",
+                            "scripts/end-of-day.py": "x\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                             "version=3.1.0\nref=v3.1.0\ntemplate=generic\ninstantiated=2026-12-03\n",
+                             "scripts/end-of-day.py": "x\n"})
+        self.assertEqual(s.main(["--check", "--root", str(local), "--from", str(newest)]), 3)
+
+    def test_check_exits_zero_when_current_and_clean(self):
+        marker = ("upstream=f43d/project-scaffold\nversion=3.1.0\nref=v3.1.0\n"
+                  "template=generic\ninstantiated=2026-12-03\n")
+        local = self._tree({"SCAFFOLD-VERSION": marker, "scripts/end-of-day.py": "x\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": marker, "scripts/end-of-day.py": "x\n"})
+        self.assertEqual(s.main(["--check", "--root", str(local), "--from", str(newest)]), 0)
+
+    def test_check_reports_behind_for_vendored_pin(self):
+        # A pre-tag repo cannot know how far behind it is, but it is behind.
+        local = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                            "version=2.x-unknown\nref=vendored\ntemplate=python\n"
+                            "instantiated=2026-11-14\n",
+                            "scripts/end-of-day.py": "x\n"})
+        newest = self._tree({"SCAFFOLD-VERSION": "upstream=f43d/project-scaffold\n"
+                             "version=3.1.0\nref=v3.1.0\ntemplate=generic\ninstantiated=2026-12-03\n",
+                             "scripts/end-of-day.py": "x\n"})
+        self.assertEqual(s.main(["--check", "--root", str(local), "--from", str(newest)]), 3)
+
+    def test_check_exits_two_on_malformed_marker(self):
+        marker = "upstream=f43d/project-scaffold\nversion=3.1.0\n"  # ref/template/instantiated missing
+        local = self._tree({"SCAFFOLD-VERSION": marker, "scripts/end-of-day.py": "x\n"})
+        newest = self._tree({"scripts/end-of-day.py": "x\n"})
+        self.assertEqual(s.main(["--check", "--root", str(local), "--from", str(newest)]), 2)
+
+    def test_check_exits_two_when_from_dir_is_unreadable(self):
+        marker = ("upstream=f43d/project-scaffold\nversion=3.1.0\nref=v3.1.0\n"
+                  "template=generic\ninstantiated=2026-12-03\n")
+        local = self._tree({"SCAFFOLD-VERSION": marker})
+        self.assertEqual(s.main(["--check", "--root", str(local),
+                                 "--from", str(local / "does-not-exist")]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

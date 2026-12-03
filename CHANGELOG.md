@@ -2,6 +2,16 @@
 
 All notable changes to this scaffold. Format: newest first, one line unless context is needed.
 
+## [v3.1.1] — 2026-12-03
+
+Fixes to the v3.1.0 sync channel; **v3.1.0 is superseded — do not pin it.**
+
+- **Fixed** `--apply` advanced `SCAFFOLD-VERSION` even when it skipped files, which stranded them as false `CUSTOMIZED` and made them un-upgradable without `--force`.
+- **Fixed** exit 0 was unreachable in any real repo: project-owned `AGENTS.md`/`docs`/`README` differences failed the run. Exit status now counts only actionable shared files; `NEVER`/`MERGE` drift is still reported.
+- **Fixed** a release tag that predates `scripts/sync_scaffold.py` could read as "current"; it is now reported `MISSING` with a nonzero exit.
+- **Fixed** `--print-diff` ignored `BEHIND` and `DELETE_CANDIDATE`, returning 0 where `--check` returned 3.
+- **Changed** `--apply` rejects a missing `--yes` before any network call, and write errors map to exit 2 instead of a traceback.
+
 ## [v3.1.0] — 2026-12-03
 
 Downstream update channel: `SCAFFOLD-VERSION` marker + `scripts/sync_scaffold.py`.

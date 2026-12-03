@@ -1,5 +1,5 @@
 upstream=f43d/project-scaffold
-version=3.1.0
-ref=v3.1.0
+version=3.1.1
+ref=v3.1.1
 template=generic
 instantiated=2026-12-03

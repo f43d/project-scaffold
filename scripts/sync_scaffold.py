@@ -22,6 +22,7 @@ Dependencies: Python 3 stdlib only.
 
 from __future__ import annotations
 
+import difflib
 import re
 import sys
 import tarfile
@@ -268,6 +269,66 @@ def _parse_args(argv: list[str]) -> tuple[dict[str, str], str, str | None]:
     return opts, mode, None
 
 
+def print_diff(findings: list[Finding], local_root: Path, newest_root: Path) -> int:
+    """Print a unified diff for each drifted or missing shared file; write nothing."""
+    local_root, newest_root = Path(local_root), Path(newest_root)
+    changed = [f for f in findings if f.status in (DRIFT, MISSING)]
+    for f in sorted(changed, key=lambda f: f.rel):
+        local_file = local_root / f.rel
+        old = local_file.read_text().splitlines(True) if local_file.exists() else []
+        new = (newest_root / f.rel).read_text().splitlines(True)
+        sys.stdout.writelines(difflib.unified_diff(
+            old, new, fromfile=f"a/{f.rel}", tofile=f"b/{f.rel}"))
+    return 1 if changed else 0
+
+
+def bump_marker(local_root: Path, newest_marker: dict[str, str]) -> None:
+    """Advance version/ref to the newest release, keeping template and date.
+
+    `template` and `instantiated` describe this repo, not upstream, so they
+    are preserved even though the rest of the marker comes from the release.
+    """
+    path = Path(local_root) / MARKER
+    current = parse_marker(path.read_text()) if path.exists() else dict(newest_marker)
+    current["version"] = newest_marker["version"]
+    current["ref"] = newest_marker["ref"]
+    path.write_text("".join(f"{key}={current[key]}\n" for key in MARKER_KEYS))
+
+
+def apply(findings: list[Finding], local_root: Path, newest_root: Path,
+          pin_root: Path | None, force: bool) -> int:
+    """Write shared files that are provably safe to replace. Never deletes.
+
+    Without a pinned tree we cannot tell "unmodified" from "customized", so
+    only files the repo lacks are written. Any skip returns 1: a partial
+    upgrade must be visible, not reported as success.
+    """
+    local_root, newest_root = Path(local_root), Path(newest_root)
+    allowed = {MISSING}
+    if pin_root is not None:
+        allowed.add(DRIFT)
+    if force:
+        allowed.add(CUSTOMIZED)
+
+    skipped = 0
+    for f in findings:
+        suffix = f"  # {f.detail}" if f.detail else ""
+        if classify(f.rel) != REPLACE_SAFE:
+            if f.status in (DRIFT, DELETE_CANDIDATE):
+                print(f"SKIPPED     {f.rel}{suffix}")
+                skipped += 1
+            continue
+        if f.status in allowed:
+            dest = local_root / f.rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes((newest_root / f.rel).read_bytes())
+            print(f"WROTE       {f.rel}{suffix}")
+        elif f.status in (CUSTOMIZED, DRIFT):
+            print(f"SKIPPED     {f.rel}{suffix}")
+            skipped += 1
+    return 1 if skipped else 0
+
+
 def main(argv: list[str]) -> int:
     opts, mode, error = _parse_args(argv)
     if "--help" in opts or "-h" in opts:
@@ -300,18 +361,35 @@ def main(argv: list[str]) -> int:
             pin_root = _download_tag(local_marker["ref"],
                                      Path(tempfile.mkdtemp(prefix="scaffold-pin-")))
 
-        newest_marker = read_marker(newest_root)
+        newest_marker = None
+        try:
+            newest_marker = read_marker(newest_root)
+        except OSError:
+            # `--from` may point at a bare source tree with no marker; file
+            # comparison still works, only the BEHIND check needs the version.
+            if "--from" not in opts:
+                raise
         findings = compare(root, newest_root, pin_root)
     except (ValueError, OSError, urllib.error.URLError) as exc:
         sys.stderr.write(f"error: {exc}\n")
         return 2
 
-    if mode != "--check":
-        sys.stderr.write(f"error: {mode} is not implemented yet\n")
-        return 2
+    if mode == "--apply":
+        if "--yes" not in opts:
+            sys.stderr.write("error: --apply requires --yes\n")
+            return 2
+        rc = apply(findings, root, newest_root, pin_root, force="--force" in opts)
+        if newest_marker is not None:
+            bump_marker(root, newest_marker)
+        print(render(findings))
+        return rc
+
+    if mode == "--print-diff":
+        return print_diff(findings, root, newest_root)
 
     print(render(findings))
-    if version_key(local_marker["version"]) < version_key(newest_marker["version"]):
+    if newest_marker is not None and (
+            version_key(local_marker["version"]) < version_key(newest_marker["version"])):
         print(f"BEHIND newest {newest_marker['version']} "
               f"(this repo: {local_marker['version']})")
         return 3

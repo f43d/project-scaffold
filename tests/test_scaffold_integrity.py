@@ -164,6 +164,20 @@ class ScaffoldIntegrityTest(unittest.TestCase):
                 missing.append(token)
         self.assertEqual(missing, [], f"AGENTS.md references missing paths: {missing}")
 
+    def test_scaffold_version_marker_matches_changelog(self):
+        marker = ROOT / "SCAFFOLD-VERSION"
+        self.assertTrue(marker.exists(), "SCAFFOLD-VERSION missing")
+        fields = dict(
+            line.split("=", 1) for line in marker.read_text().splitlines() if "=" in line
+        )
+        self.assertEqual(
+            set(fields),
+            {"upstream", "version", "ref", "template", "instantiated"},
+        )
+        headings = re.findall(r"^## \[v([0-9.]+)\]", (ROOT / "CHANGELOG.md").read_text(), re.M)
+        self.assertTrue(headings, "no versioned CHANGELOG heading found")
+        self.assertEqual(fields["version"], headings[0], "marker version != newest CHANGELOG")
+
     def test_no_secrets_or_public_ips(self):
         findings = []
         skip_dirs = {".git", "__pycache__", "tests", ".venv", "node_modules",

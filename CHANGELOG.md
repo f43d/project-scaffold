@@ -2,6 +2,18 @@
 
 All notable changes to this scaffold. Format: newest first, one line unless context is needed.
 
+## [v3.1.0] — 2026-12-03
+
+Downstream update channel: `SCAFFOLD-VERSION` marker + `scripts/sync_scaffold.py`.
+
+- **Added** `SCAFFOLD-VERSION` — five-line marker recording upstream, pinned version/ref, template, and date.
+- **Added** `scripts/sync_scaffold.py` — `--check` / `--print-diff` / `--apply --yes`, classified by file.
+- **Added** a `## Scaffold provenance & update check` block to every `templates/agents/` starter.
+- **Changed** `/bootstrap` to write `SCAFFOLD-VERSION` for a newly scaffolded repo.
+- **Removed** the PAT push fallback from the seven migrated downstream repos.
+
+Full reasoning: `docs/SCAFFOLD-EVOLUTION.md` (§v3.1).
+
 ## [v3.0.0] — 2026-12-02
 
 OpenCode V2 + lean `AGENTS.md`; deploy-key-only auth; tests + CI.

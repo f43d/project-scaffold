@@ -82,4 +82,6 @@ with no V1 top-level keys, and agents must never mix V1/V2 frontmatter.
 Read only when relevant, never pre-load: `docs/DECISIONS.md` (settled trade-offs),
 `docs/HANDOFF.md` (current state), `docs/OPERATIONS.md` (day-2 ops),
 `docs/ARCHITECTURE.md`, `docs/PERMANENCE.md` (only if the project must outlive its
-author), `docs/CODE-COMMENTS.md`, `docs/sessions/` (latest first).
+author), `docs/CODE-COMMENTS.md`, `docs/sessions/` (latest first). To check whether a
+downstream repo is behind this scaffold, use `SCAFFOLD-VERSION` and
+`scripts/sync_scaffold.py`.

@@ -8,6 +8,9 @@ description: Generate or refresh AGENTS.md from the repo, starting from a matchi
    `AGENTS.typescript-web.md`, `AGENTS.data-scripts.md`, or `AGENTS.generic.md`.
 3. Copy that template to the root `AGENTS.md`, then fill its placeholders from evidence: what the
    project is, its stack, and its canonical build/test/lint commands.
-4. Keep the 7-section structure: Project & Directories, Commands, Conventions, Testing &
+4. Write `SCAFFOLD-VERSION` at the repo root — `upstream=f43d/project-scaffold`, the
+   `version`/`ref` from the scaffold's own marker, the chosen `template` name, and today's date —
+   then copy `scripts/sync_scaffold.py` into the repo.
+5. Keep the 7-section structure: Project & Directories, Commands, Conventions, Testing &
    Definition of Done, Prohibitions, Commits & PRs, When to Stop and Ask.
-5. Show the diff and wait for approval before overwriting `AGENTS.md`.
+6. Show the diff and wait for approval before overwriting `AGENTS.md`.

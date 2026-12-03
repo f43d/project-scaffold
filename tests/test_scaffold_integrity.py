@@ -178,6 +178,12 @@ class ScaffoldIntegrityTest(unittest.TestCase):
         self.assertTrue(headings, "no versioned CHANGELOG heading found")
         self.assertEqual(fields["version"], headings[0], "marker version != newest CHANGELOG")
 
+    def test_every_template_carries_the_provenance_block(self):
+        templates = sorted((ROOT / "templates" / "agents").glob("AGENTS.*.md"))
+        self.assertTrue(templates)
+        for f in templates:
+            self.assertIn("## Scaffold provenance & update check", f.read_text(), f"{f.name}")
+
     def test_no_secrets_or_public_ips(self):
         findings = []
         skip_dirs = {".git", "__pycache__", "tests", ".venv", "node_modules",
